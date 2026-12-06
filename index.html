@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LectorIA — Tu Compañero Literario Inteligente</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fraunces (Editorial Serif) & Plus Jakarta Sans (Clean UI) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Marked.js para renderizar respuestas en Markdown con limpieza -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['Fraunces', 'Georgia', 'serif'],
+                        sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        parchment: {
+                            50: '#FDFBF7',
+                            100: '#FAF8F5',
+                            200: '#F3EFE6',
+                            300: '#E6DFD1',
+                        },
+                        ink: {
+                            900: '#1C1917',
+                            800: '#292524',
+                            600: '#57534E',
+                            400: '#A8A29E',
+                        },
+                        terracotta: {
+                            600: '#B45309',
+                            700: '#92400E',
+                            100: '#FEF3C7',
+                            50: '#FFFBEB',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #FAF8F5;
+            color: #1C1917;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-editorial {
+            font-family: 'Fraunces', Georgia, serif;
+        }
+
+        /* Estilos refinados para contenido Markdown generado por IA */
+        .prose-editorial h3 {
+            font-family: 'Fraunces', serif;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1C1917;
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+            border-bottom: 1px solid #E6DFD1;
+            padding-bottom: 0.25rem;
+        }
+        .prose-editorial p {
+            margin-bottom: 0.875rem;
+            line-height: 1.7;
+            color: #292524;
+        }
+        .prose-editorial ul, .prose-editorial ol {
+            margin-left: 1.25rem;
+            margin-bottom: 1rem;
+            list-style-type: disc;
+        }
+        .prose-editorial li {
+            margin-bottom: 0.4rem;
+            line-height: 1.6;
+        }
+        .prose-editorial blockquote {
+            border-left: 3px solid #B45309;
+            padding-left: 1rem;
+            font-style: italic;
+            font-family: 'Fraunces', serif;
+            color: #57534E;
+            background-color: #F3EFE6;
+            padding: 0.75rem 1rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+            margin: 1rem 0;
+        }
+        .prose-editorial strong {
+            color: #1C1917;
+            font-weight: 600;
+        }
+
+        /* Animación suave de carga */
+        @keyframes pulse-book {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.06); opacity: 0.75; }
+        }
+        .animate-book {
+            animation: pulse-book 2s infinite ease-in-out;
+        }
+
+        /* Scrollbar sutil */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #FAF8F5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D6CEC0;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #B45309;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row selection:bg-terracotta-100 selection:text-terracotta-700">
+
+    <!-- Notificación Toast Flotante (Reemplazo elegante de alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Barra Lateral / Navegación Principal -->
+    <aside class="w-full md:w-72 bg-parchment-200/80 border-b md:border-b-0 md:border-r border-parchment-300 flex flex-col justify-between shrink-0">
+        <div>
+            <!-- Cabecera de Marca -->
+            <div class="p-6 border-b border-parchment-300 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-terracotta-600 text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="book-open" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight text-ink-900 leading-none">LectorIA</h1>
+                        <span class="text-xs text-ink-600 font-medium">Compañero Literario</span>
+                    </div>
+                </div>
+                <span class="md:hidden text-xs px-2.5 py-1 rounded-full bg-parchment-300 text-ink-800 font-medium" id="mobile-library-badge">0 libros</span>
+            </div>
+
+            <!-- Menú de Navegación -->
+            <nav class="p-3 md:p-4 flex md:flex-col gap-1.5 overflow-x-auto" aria-label="Navegación principal">
+                <button onclick="switchTab('recommender')" id="nav-recommender" class="nav-btn active flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all whitespace-nowrap bg-ink-900 text-parchment-50 shadow-sm">
+                    <i data-lucide="compass" class="w-4 h-4 shrink-0"></i>
+                    <span>Descubre Lecturas</span>
+                </button>
+                <button onclick="switchTab('analyzer')" id="nav-analyzer" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-ink-600 hover:bg-parchment-300/60 hover:text-ink-900 transition-all whitespace-nowrap">
+                    <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+                    <span>Guía y Análisis</span>
+                </button>
+                <button onclick="switchTab('chat')" id="nav-chat" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-ink-600 hover:bg-parchment-300/60 hover:text-ink-900 transition-all whitespace-nowrap">
+                    <i data-lucide="message-square-quote" class="w-4 h-4 shrink-0"></i>
+                    <span>Charla con el Libro</span>
+                </button>
+                <button onclick="switchTab('library')" id="nav-library" class="nav-btn flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium text-ink-600 hover:bg-parchment-300/60 hover:text-ink-900 transition-all whitespace-nowrap">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="bookmark" class="w-4 h-4 shrink-0"></i>
+                        <span>Mi Biblioteca</span>
+                    </div>
+                    <span id="library-count" class="hidden md:inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded-full bg-terracotta-100 text-terracotta-700">0</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Cita Literaria Decorativa en Escritorio -->
+        <div class="hidden md:block p-6 m-4 rounded-2xl bg-parchment-100 border border-parchment-300">
+            <i data-lucide="quote" class="w-5 h-5 text-terracotta-600 mb-2 opacity-80"></i>
+            <p class="font-editorial italic text-sm text-ink-800 leading-relaxed">
+                "Un lector vive mil vidas antes de morir. Aquel que nunca lee vive solo una."
+            </p>
+            <p class="text-xs text-ink-600 mt-2 font-medium">— George R.R. Martin</p>
+        </div>
+    </aside>
+
+    <!-- Área Principal de Trabajo -->
+    <main class="flex-1 flex flex-col min-w-0 max-h-screen overflow-y-auto">
+        <div class="max-w-4xl w-full mx-auto p-5 sm:p-8 lg:p-10 flex-1">
+
+            <!-- ========================================== -->
+            <!-- SECCIÓN 1: RECOMENDADOR PERSONALIZADO        -->
+            <!-- ========================================== -->
+            <section id="tab-recommender" class="tab-content space-y-8">
+                <header class="space-y-2">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-terracotta-100 text-terracotta-700 text-xs font-semibold">
+                        <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Curaduría Literaria con IA
+                    </div>
+                    <h2 class="text-3xl sm:text-4xl font-bold text-ink-900">Descubre tu próxima lectura</h2>
+                    <p class="text-ink-600 text-base max-w-2xl">Cuéntame qué historias te han marcado o qué ambiente buscas hoy, y seleccionaré tres obras hechas a tu medida.</p>
+                </header>
+
+                <!-- Formulario de Preferencias -->
+                <div class="bg-parchment-50 border border-parchment-300 rounded-2xl p-6 shadow-sm space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div class="space-y-2">
+                            <label for="rec-favorites" class="block text-sm font-semibold text-ink-900">Libros o autores que te encantaron</label>
+                            <input type="text" id="rec-favorites" placeholder="Ej. La sombra del viento, Murakami, Dune..." 
+                                class="w-full px-4 py-3 rounded-xl bg-parchment-100 border border-parchment-300 text-ink-900 placeholder-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-600/30 focus:border-terracotta-600 transition">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="rec-genre" class="block text-sm font-semibold text-ink-900">Género o temática preferida</label>
+                            <input type="text" id="rec-genre" placeholder="Ej. Realismo mágico, novela negra, ciencia ficción..." 
+                                class="w-full px-4 py-3 rounded-xl bg-parchment-100 border border-parchment-300 text-ink-900 placeholder-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-600/30 focus:border-terracotta-600 transition">
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-sm font-semibold text-ink-900">¿Qué atmósfera o estado de ánimo buscas?</label>
+                        <div class="flex flex-wrap gap-2" id="mood-pills">
+                            <button type="button" onclick="selectMood(this, 'Misterio envolvente e intriga')" class="mood-pill px-3.5 py-2 rounded-xl text-xs font-medium border border-parchment-300 bg-parchment-100 text-ink-800 hover:border-terracotta-600 transition">🔍 Misterio envolvente</button>
+                            <button type="button" onclick="selectMood(this, 'Reflexivo, íntimo y filosófico')" class="mood-pill px-3.5 py-2 rounded-xl text-xs font-medium border border-parchment-300 bg-parchment-100 text-ink-800 hover:border-terracotta-600 transition">🌿 Reflexivo y filosófico</button>
+                            <button type="button" onclick="selectMood(this, 'Aventura ágil y entretenida')" class="mood-pill px-3.5 py-2 rounded-xl text-xs font-medium border border-parchment-300 bg-parchment-100 text-ink-800 hover:border-terracotta-600 transition">⚡ Aventura ágil</button>
+                            <button type="button" onclick="selectMood(this, 'Emotivo y centrado en personajes')" class="mood-pill px-3.5 py-2 rounded-xl text-xs font-medium border border-parchment-300 bg-parchment-100 text-ink-800 hover:border-terracotta-600 transition">💛 Emotivo y humano</button>
+                            <button type="button" onclick="selectMood(this, 'Oscuro, gótico o inquietante')" class="mood-pill px-3.5 py-2 rounded-xl text-xs font-medium border border-parchment-300 bg-parchment-100 text-ink-800 hover:border-terracotta-600 transition">🕯️ Oscuro e inquietante</button>
+                        </div>
+                        <input type="hidden" id="rec-mood" value="Misterio envolvente e intriga">
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-2">
+                        <div class="w-full sm:w-64 space-y-2">
+                            <label for="rec-length" class="block text-sm font-semibold text-ink-900">Extensión deseada</label>
+                            <select id="rec-length" class="w-full px-4 py-3 rounded-xl bg-parchment-100 border border-parchment-300 text-ink-900 focus:outline-none focus:border-terracotta-600">
+                                <option value="Cualquier extensión">Cualquier extensión</option>
+                                <option value="Corto (menos de 250 páginas)">Corto (menos de 250 págs.)</option>
+                                <option value="Medio (250 - 450 páginas)">Medio (250 - 450 págs.)</option>
+                                <option value="Extenso / Saga (más de 450 páginas)">Extenso / Inmersivo (+450 págs.)</option>
+                            </select>
+                        </div>
+                        <button onclick="generateRecommendations()" id="btn-recommend" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                            <span>Encontrar mis 3 libros</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Contenedor de Resultados / Carga -->
+                <div id="rec-loading" class="hidden py-12 text-center space-y-4">
+                    <div class="w-14 h-14 mx-auto rounded-2xl bg-terracotta-100 text-terracotta-600 flex items-center justify-center animate-book">
+                        <i data-lucide="book-open-check" class="w-7 h-7"></i>
+                    </div>
+                    <p class="font-editorial text-lg text-ink-800" id="rec-loading-quote">"Explorando estanterías infinitas..."</p>
+                </div>
+
+                <div id="rec-results" class="grid grid-cols-1 gap-5"></div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- SECCIÓN 2: ANALIZADOR Y GUÍA DE LECTURA    -->
+            <!-- ========================================== -->
+            <section id="tab-analyzer" class="tab-content hidden space-y-8">
+                <header class="space-y-2">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-terracotta-100 text-terracotta-700 text-xs font-semibold">
+                        <i data-lucide="feather" class="w-3.5 h-3.5"></i> Destilador Literario
+                    </div>
+                    <h2 class="text-3xl sm:text-4xl font-bold text-ink-900">Guía y Análisis de Lectura</h2>
+                    <p class="text-ink-600 text-base max-w-2xl">Obtén contexto profundo, simbolismo, citas clave o preguntas para tu club de lectura sobre cualquier obra o fragmento.</p>
+                </header>
+
+                <div class="bg-parchment-50 border border-parchment-300 rounded-2xl p-6 shadow-sm space-y-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="space-y-2">
+                            <label for="ana-title" class="block text-sm font-semibold text-ink-900">Título del libro</label>
+                            <input type="text" id="ana-title" placeholder="Ej. Pedro Páramo" 
+                                class="w-full px-4 py-3 rounded-xl bg-parchment-100 border border-parchment-300 text-ink-900 placeholder-ink-400 focus:outline-none focus:border-terracotta-600">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="ana-author" class="block text-sm font-semibold text-ink-900">Autor/a</label>
+                            <input type="text" id="ana-author" placeholder="Ej. Juan Rulfo" 
+                                class="w-full px-4 py-3 rounded-xl bg-parchment-100 border border-parchment-300 text-ink-900 placeholder-ink-400 focus:outline-none focus:border-terracotta-600">
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label for="ana-passage" class="block text-sm font-semibold text-ink-900">Fragmento o pasaje específico <span class="text-ink-400 font-normal">(Opcional)</span></label>
+                        <textarea id="ana-passage" rows="3" placeholder="Pega aquí un párrafo o escena que quieras analizar en detalle..." 
+                            class="w-full px-4 py-3 rounded-xl bg-parchment-100 border border-parchment-300 text-ink-900 placeholder-ink-400 focus:outline-none focus:border-terracotta-600"></textarea>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-sm font-semibold text-ink-900">¿Qué deseas explorar?</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <label class="flex items-center gap-3 p-3 rounded-xl border border-parchment-300 bg-parchment-100 cursor-pointer hover:border-terracotta-600 transition">
+                                <input type="radio" name="ana-type" value="Resumen atractivo sin spoilers y contexto histórico" checked class="accent-terracotta-600 w-4 h-4">
+                                <span class="text-sm font-medium text-ink-900">Resumen sin spoilers y contexto</span>
+                            </label>
+                            <label class="flex items-center gap-3 p-3 rounded-xl border border-parchment-300 bg-parchment-100 cursor-pointer hover:border-terracotta-600 transition">
+                                <input type="radio" name="ana-type" value="Análisis profundo de personajes, temas y simbolismo" class="accent-terracotta-600 w-4 h-4">
+                                <span class="text-sm font-medium text-ink-900">Personajes, temas y simbolismo</span>
+                            </label>
+                            <label class="flex items-center gap-3 p-3 rounded-xl border border-parchment-300 bg-parchment-100 cursor-pointer hover:border-terracotta-600 transition">
+                                <input type="radio" name="ana-type" value="Citas memorables y su significado literario" class="accent-terracotta-600 w-4 h-4">
+                                <span class="text-sm font-medium text-ink-900">Citas memorables y significado</span>
+                            </label>
+                            <label class="flex items-center gap-3 p-3 rounded-xl border border-parchment-300 bg-parchment-100 cursor-pointer hover:border-terracotta-600 transition">
+                                <input type="radio" name="ana-type" value="5 preguntas reflexivas para un club de lectura" class="accent-terracotta-600 w-4 h-4">
+                                <span class="text-sm font-medium text-ink-900">Preguntas para club de lectura</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                        <button type="button" onclick="saveCurrentAnalysisBook()" class="px-4 py-2.5 rounded-xl border border-parchment-300 hover:bg-parchment-200 text-ink-800 text-sm font-medium flex items-center gap-2 transition cursor-pointer">
+                            <i data-lucide="bookmark-plus" class="w-4 h-4 text-terracotta-600"></i>
+                            <span>Guardar en Biblioteca</span>
+                        </button>
+                        <button type="button" onclick="analyzeBook()" id="btn-analyze" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                            <i data-lucide="book-open" class="w-4 h-4"></i>
+                            <span>Generar Guía Literaria</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Carga Análisis -->
+                <div id="ana-loading" class="hidden py-12 text-center space-y-4">
+                    <div class="w-14 h-14 mx-auto rounded-2xl bg-terracotta-100 text-terracotta-600 flex items-center justify-center animate-book">
+                        <i data-lucide="feather" class="w-7 h-7"></i>
+                    </div>
+                    <p class="font-editorial text-lg text-ink-800">"Analizando entre líneas..."</p>
+                </div>
+
+                <!-- Resultado del Análisis -->
+                <div id="ana-result-card" class="hidden bg-parchment-50 border border-parchment-300 rounded-2xl p-6 sm:p-8 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between border-b border-parchment-300 pb-4">
+                        <div>
+                            <span class="text-xs uppercase tracking-wider font-semibold text-terracotta-600" id="ana-result-badge">Guía Literaria</span>
+                            <h3 class="text-2xl font-bold text-ink-900 mt-0.5" id="ana-result-title">Título del Libro</h3>
+                        </div>
+                        <button onclick="copyAnalysis()" class="p-2.5 rounded-xl bg-parchment-100 hover:bg-parchment-200 text-ink-700 transition" title="Copiar análisis">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <div id="ana-result-body" class="prose-editorial text-base"></div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- SECCIÓN 3: COMPAÑERO DE DEBATE LITERARIO   -->
+            <!-- ========================================== -->
+            <section id="tab-chat" class="tab-content hidden flex flex-col h-[calc(100vh-7rem)] md:h-[calc(100vh-5rem)]">
+                <header class="pb-4 border-b border-parchment-300 space-y-3 shrink-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-2xl sm:text-3xl font-bold text-ink-900">Charla con el Libro</h2>
+                            <p class="text-xs sm:text-sm text-ink-600">Conversa sobre tramas, teorías y personajes con protección anti-spoilers.</p>
+                        </div>
+                        <button onclick="resetChat()" class="px-3 py-1.5 rounded-lg border border-parchment-300 text-xs font-medium text-ink-600 hover:bg-parchment-200 transition">
+                            Limpiar charla
+                        </button>
+                    </div>
+
+                    <!-- Barra de Contexto Anti-Spoilers -->
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-parchment-50 p-3 rounded-xl border border-parchment-300">
+                        <div class="sm:col-span-6 flex items-center gap-2">
+                            <i data-lucide="book" class="w-4 h-4 text-terracotta-600 shrink-0"></i>
+                            <input type="text" id="chat-book-title" placeholder="Libro que estás leyendo (ej. Cien años de soledad)" 
+                                class="w-full bg-transparent text-sm font-medium text-ink-900 placeholder-ink-400 focus:outline-none">
+                        </div>
+                        <div class="sm:col-span-6 flex items-center gap-2 sm:border-l sm:border-parchment-300 sm:pl-3">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-700 shrink-0"></i>
+                            <input type="text" id="chat-progress" placeholder="Tu progreso (ej. Capítulo 4 o 30% — sin spoilers)" 
+                                class="w-full bg-transparent text-sm text-ink-800 placeholder-ink-400 focus:outline-none">
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Historial de Mensajes -->
+                <div id="chat-messages" class="flex-1 overflow-y-auto py-5 space-y-4 pr-1">
+                    <!-- Mensaje de Bienvenida -->
+                    <div class="flex items-start gap-3 max-w-2xl">
+                        <div class="w-8 h-8 rounded-full bg-terracotta-600 text-white flex items-center justify-center shrink-0 mt-1">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        </div>
+                        <div class="bg-parchment-50 border border-parchment-300 rounded-2xl rounded-tl-none p-4 text-sm text-ink-800 leading-relaxed shadow-sm">
+                            <p>¡Hola! Soy tu compañero de lectura. Escribe arriba el <strong>título del libro</strong> que tienes entre manos y <strong>hasta qué capítulo o porcentaje has llegado</strong>.</p>
+                            <p class="mt-2 text-ink-600">Respetaré estrictamente tu punto de lectura para no arruinarte ninguna sorpresa. ¿Qué te está pareciendo la historia hasta ahora?</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sugerencias Rápidas -->
+                <div class="py-2 flex gap-2 overflow-x-auto shrink-0">
+                    <button onclick="sendQuickPrompt('¿Me puedes recordar quiénes son los personajes principales hasta este punto?')" class="px-3 py-1.5 rounded-full bg-parchment-200 hover:bg-parchment-300 text-xs font-medium text-ink-800 whitespace-nowrap transition">
+                        👥 Repasar personajes
+                    </button>
+                    <button onclick="sendQuickPrompt('¿Qué temas o símbolos importantes han aparecido hasta donde voy?')" class="px-3 py-1.5 rounded-full bg-parchment-200 hover:bg-parchment-300 text-xs font-medium text-ink-800 whitespace-nowrap transition">
+                        🎭 Temas y símbolos
+                    </button>
+                    <button onclick="sendQuickPrompt('Tengo una teoría sobre lo que va a pasar, ¿la comentamos sin que me hagas spoilers?')" class="px-3 py-1.5 rounded-full bg-parchment-200 hover:bg-parchment-300 text-xs font-medium text-ink-800 whitespace-nowrap transition">
+                        💡 Comentar mi teoría
+                    </button>
+                </div>
+
+                <!-- Caja de Entrada de Chat -->
+                <form onsubmit="handleChatSubmit(event)" class="pt-2 shrink-0">
+                    <div class="flex items-center gap-2 bg-parchment-50 border border-parchment-300 rounded-2xl p-2 shadow-sm focus-within:border-terracotta-600 transition">
+                        <input type="text" id="chat-input" placeholder="Escribe tu pregunta, duda o reflexión sobre el libro..." 
+                            class="flex-1 px-3 py-2 bg-transparent text-sm text-ink-900 placeholder-ink-400 focus:outline-none">
+                        <button type="submit" id="btn-chat-send" class="p-2.5 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white transition cursor-pointer shrink-0">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- SECCIÓN 4: MI BIBLIOTECA                   -->
+            <!-- ========================================== -->
+            <section id="tab-library" class="tab-content hidden space-y-8">
+                <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div class="space-y-2">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-terracotta-100 text-terracotta-700 text-xs font-semibold">
+                            <i data-lucide="library" class="w-3.5 h-3.5"></i> Colección Personal
+                        </div>
+                        <h2 class="text-3xl sm:text-4xl font-bold text-ink-900">Mi Biblioteca</h2>
+                        <p class="text-ink-600 text-base">Tus libros guardados para leer, analizar o debatir en cualquier momento.</p>
+                    </div>
+                </header>
+
+                <!-- Añadir libro manualmente -->
+                <form onsubmit="addManualBook(event)" class="bg-parchment-50 border border-parchment-300 rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="lib-new-title" required placeholder="Título del libro..." class="flex-1 px-4 py-2.5 rounded-xl bg-parchment-100 border border-parchment-300 text-sm text-ink-900 focus:outline-none focus:border-terracotta-600">
+                    <input type="text" id="lib-new-author" required placeholder="Autor/a..." class="flex-1 px-4 py-2.5 rounded-xl bg-parchment-100 border border-parchment-300 text-sm text-ink-900 focus:outline-none focus:border-terracotta-600">
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-ink-900 hover:bg-ink-800 text-parchment-50 text-sm font-semibold transition cursor-pointer shrink-0">
+                        + Añadir libro
+                    </button>
+                </form>
+
+                <!-- Lista de Libros Guardados -->
+                <div id="library-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        // ==========================================
+        // CONFIGURACIÓN Y ESTADO GLOBAL
+        // ==========================================
+        const apiKey = ""; // Inyectada automáticamente en tiempo de ejecución
+        const MODEL_NAME = "gemini-3-flash-preview";
+
+        // Estado de la aplicación
+        let savedBooks = [
+            {
+                id: 'demo-1',
+                title: 'La sombra del viento',
+                author: 'Carlos Ruiz Zafón',
+                note: 'Recomendado por su atmósfera gótica en la Barcelona de posguerra.',
+                status: 'Por leer'
+            }
+        ];
+        let chatHistory = [];
+        let isGenerating = false;
+
+        // Citas literarias para estados de carga
+        const LITERARY_QUOTES = [
+            "«Siempre imaginé que el Paraíso sería algún tipo de biblioteca.» — Jorge Luis Borges",
+            "«Leer es viajar sin moverse del sitio.» — Jhumpa Lahiri",
+            "«Los libros son espejos: solo se ve en ellos lo que uno ya lleva dentro.» — Carlos Ruiz Zafón",
+            "«No hay amigo tan leal como un libro.» — Ernest Hemingway"
+        ];
+
+        // Inicialización al cargar la página
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderLibrary();
+            // Marcar primera píldora de estado de ánimo por defecto
+            const firstPill = document.querySelector('.mood-pill');
+            if (firstPill) selectMood(firstPill, 'Misterio envolvente e intriga');
+        });
+
+        // ==========================================
+        // UTILIDADES DE INTERFAZ Y NAVEGACIÓN
+        // ==========================================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-ink-900', 'text-parchment-50', 'shadow-sm');
+                btn.classList.add('text-ink-600', 'hover:bg-parchment-300/60', 'hover:text-ink-900');
+            });
+
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            activeBtn.classList.remove('text-ink-600', 'hover:bg-parchment-300/60', 'hover:text-ink-900');
+            activeBtn.classList.add('bg-ink-900', 'text-parchment-50', 'shadow-sm');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-red-900 text-white' : 'bg-ink-900 text-parchment-50';
+            toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function getRandomQuote() {
+            return LITERARY_QUOTES[Math.floor(Math.random() * LITERARY_QUOTES.length)];
+        }
+
+        // ==========================================
+        // LLAMADAS A LA API DE GEMINI (CON REINTENTOS)
+        // ==========================================
+        async function callGeminiAPI(payload) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+            const delays = [1000, 2000, 4000];
+
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Error HTTP: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error("Respuesta vacía del modelo.");
+                    return text;
+                } catch (err) {
+                    if (attempt === delays.length) throw err;
+                    await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
+        }
+
+        // ==========================================
+        // 1. RECOMENDADOR PERSONALIZADO
+        // ==========================================
+        function selectMood(btn, moodText) {
+            document.querySelectorAll('.mood-pill').forEach(p => {
+                p.classList.remove('bg-terracotta-600', 'text-white', 'border-terracotta-600');
+                p.classList.add('bg-parchment-100', 'text-ink-800', 'border-parchment-300');
+            });
+            btn.classList.remove('bg-parchment-100', 'text-ink-800', 'border-parchment-300');
+            btn.classList.add('bg-terracotta-600', 'text-white', 'border-terracotta-600');
+            document.getElementById('rec-mood').value = moodText;
+        }
+
+        async function generateRecommendations() {
+            if (isGenerating) return;
+            const favorites = document.getElementById('rec-favorites').value.trim();
+            const genre = document.getElementById('rec-genre').value.trim();
+            const mood = document.getElementById('rec-mood').value;
+            const length = document.getElementById('rec-length').value;
+
+            if (!favorites && !genre) {
+                showToast("Escribe al menos un libro favorito o un género que te interese.", "error");
+                return;
+            }
+
+            isGenerating = true;
+            const btn = document.getElementById('btn-recommend');
+            const loading = document.getElementById('rec-loading');
+            const resultsDiv = document.getElementById('rec-results');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            resultsDiv.innerHTML = '';
+            document.getElementById('rec-loading-quote').textContent = getRandomQuote();
+            loading.classList.remove('hidden');
+
+            const prompt = `Actúa como un librero experto y apasionado. Recomienda exactamente 3 libros en español basados en:
+- Libros/autores favoritos del lector: ${favorites || 'No especificado'}
+- Género preferido: ${genre || 'Variado'}
+- Atmósfera/estado de ánimo deseado: ${mood}
+- Extensión preferida: ${length}
+
+Asegúrate de que las recomendaciones sean precisas, reales y libres de spoilers.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                title: { type: "STRING" },
+                                author: { type: "STRING" },
+                                hook: { type: "STRING", description: "Sinopsis breve y atrapante sin spoilers" },
+                                matchReason: { type: "STRING", description: "Por qué encaja con los gustos del usuario" },
+                                readingTime: { type: "STRING", description: "Ej. ~6 horas (280 páginas)" }
+                            },
+                            required: ["title", "author", "hook", "matchReason", "readingTime"]
+                        }
+                    }
+                }
+            };
+
+            try {
+                const rawJson = await callGeminiAPI(payload);
+                const books = JSON.parse(rawJson);
+                renderRecommendations(books);
+            } catch (error) {
+                showToast("No se pudieron generar recomendaciones en este momento. Inténtalo de nuevo.", "error");
+            } finally {
+                isGenerating = false;
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+                loading.classList.add('hidden');
+            }
+        }
+
+        function renderRecommendations(books) {
+            const container = document.getElementById('rec-results');
+            container.innerHTML = books.map((book, idx) => `
+                <article class="bg-parchment-50 border border-parchment-300 rounded-2xl p-6 shadow-sm hover:border-terracotta-600/50 transition flex flex-col justify-between gap-4">
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-terracotta-600">Selección #${idx + 1}</span>
+                                <h3 class="text-2xl font-bold text-ink-900">${escapeHtml(book.title)}</h3>
+                                <p class="text-sm font-medium text-ink-600">por ${escapeHtml(book.author)}</p>
+                            </div>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-parchment-200 text-xs font-medium text-ink-800">
+                                <i data-lucide="clock" class="w-3.5 h-3.5 text-terracotta-600"></i>
+                                ${escapeHtml(book.readingTime)}
+                            </span>
+                        </div>
+                        <p class="text-ink-800 text-sm leading-relaxed">${escapeHtml(book.hook)}</p>
+                        <div class="p-3.5 rounded-xl bg-terracotta-50 border border-terracotta-100 text-sm text-ink-800">
+                            <strong class="text-terracotta-700">¿Por qué te gustará?</strong> ${escapeHtml(book.matchReason)}
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-parchment-200">
+                        <button onclick='saveBookToLibrary(${JSON.stringify(book.title)}, ${JSON.stringify(book.author)}, ${JSON.stringify(book.matchReason)})' 
+                            class="px-4 py-2 rounded-xl bg-ink-900 hover:bg-ink-800 text-parchment-50 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                            <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i> Guardar en Biblioteca
+                        </button>
+                        <button onclick='jumpToAnalyzer(${JSON.stringify(book.title)}, ${JSON.stringify(book.author)})' 
+                            class="px-4 py-2 rounded-xl border border-parchment-300 hover:bg-parchment-200 text-ink-800 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-terracotta-600"></i> Ver Guía sin Spoilers
+                        </button>
+                    </div>
+                </article>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 2. ANALIZADOR Y GUÍA DE LECTURA
+        // ==========================================
+        async function analyzeBook() {
+            if (isGenerating) return;
+            const title = document.getElementById('ana-title').value.trim();
+            const author = document.getElementById('ana-author').value.trim();
+            const passage = document.getElementById('ana-passage').value.trim();
+            const focus = document.querySelector('input[name="ana-type"]:checked').value;
+
+            if (!title && !passage) {
+                showToast("Introduce el título de un libro o pega un fragmento para analizar.", "error");
+                return;
+            }
+
+            isGenerating = true;
+            const btn = document.getElementById('btn-analyze');
+            const loading = document.getElementById('ana-loading');
+            const card = document.getElementById('ana-result-card');
+
+            btn.disabled = true;
+            card.classList.add('hidden');
+            loading.classList.remove('hidden');
+
+            const prompt = `Actúa como un crítico literario erudito y accesible. Escribe en español un análisis estructurado usando Markdown limpio (subtítulos ###, listas y citas >).
+Obra: "${title || 'Fragmento proporcionado'}" ${author ? `de ${author}` : ''}.
+Enfoque solicitado: ${focus}.
+${passage ? `Fragmento específico a analizar:\n"${passage}"` : ''}
+
+Asegúrate de que el tono sea envolvente, claro y enriquecedor para un lector.`;
+
+            try {
+                const markdownResponse = await callGeminiAPI({
+                    contents: [{ parts: [{ text: prompt }] }]
+                });
+
+                document.getElementById('ana-result-badge').textContent = focus;
+                document.getElementById('ana-result-title').textContent = title ? `${title}${author ? ` — ${author}` : ''}` : 'Análisis de Fragmento';
+                document.getElementById('ana-result-body').innerHTML = marked.parse(markdownResponse);
+                card.classList.remove('hidden');
+                card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } catch (error) {
+                showToast("Ocurrió un error al analizar la obra. Inténtalo de nuevo.", "error");
+            } finally {
+                isGenerating = false;
+                btn.disabled = false;
+                loading.classList.add('hidden');
+            }
+        }
+
+        function copyAnalysis() {
+            const text = document.getElementById('ana-result-body').innerText;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast("Análisis copiado al portapapeles.");
+        }
+
+        function saveCurrentAnalysisBook() {
+            const title = document.getElementById('ana-title').value.trim();
+            const author = document.getElementById('ana-author').value.trim() || 'Autor desconocido';
+            if (!title) {
+                showToast("Escribe el título del libro antes de guardarlo.", "error");
+                return;
+            }
+            saveBookToLibrary(title, author, "Guardado desde la Guía de Lectura.");
+        }
+
+        // ==========================================
+        // 3. COMPAÑERO DE DEBATE LITERARIO (CHAT)
+        // ==========================================
+        function sendQuickPrompt(text) {
+            document.getElementById('chat-input').value = text;
+            handleChatSubmit(new Event('submit'));
+        }
+
+        async function handleChatSubmit(e) {
+            e.preventDefault();
+            if (isGenerating) return;
+
+            const input = document.getElementById('chat-input');
+            const userMessage = input.value.trim();
+            if (!userMessage) return;
+
+            const bookTitle = document.getElementById('chat-book-title').value.trim();
+            const progress = document.getElementById('chat-progress').value.trim();
+
+            if (!bookTitle) {
+                showToast("Indica primero qué libro estás leyendo en la barra superior.", "error");
+                document.getElementById('chat-book-title').focus();
+                return;
+            }
+
+            input.value = '';
+            appendChatMessage('user', userMessage);
+            chatHistory.push({ role: 'user', parts: [{ text: userMessage }] });
+
+            isGenerating = true;
+            const typingId = appendTypingIndicator();
+
+            const systemInstruction = `Eres un compañero de lectura cálido, perspicaz y entusiasta que habla en español.
+El usuario está leyendo el libro: "${bookTitle}".
+Progreso actual declarado por el usuario: "${progress || 'No especificado (evita spoilers del final por precaución)'}".
+
+REGLA CRÍTICA ANTI-SPOILERS:
+Nunca reveles giros de la trama, muertes, secretos o eventos que ocurran después del progreso indicado por el usuario. Si el usuario pregunta algo que ocurre más adelante, adviértele amablemente que aún no ha llegado ahí y responde solo con lo que se sabe hasta su punto de lectura.`;
+
+            try {
+                const reply = await callGeminiAPI({
+                    contents: chatHistory,
+                    systemInstruction: { parts: [{ text: systemInstruction }] }
+                });
+
+                removeTypingIndicator(typingId);
+                appendChatMessage('model', reply);
+                chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+            } catch (error) {
+                removeTypingIndicator(typingId);
+                showToast("Error de conexión en el chat. Inténtalo de nuevo.", "error");
+            } finally {
+                isGenerating = false;
+            }
+        }
+
+        function appendChatMessage(role, text) {
+            const container = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+
+            if (role === 'user') {
+                wrapper.className = 'flex justify-end';
+                wrapper.innerHTML = `
+                    <div class="bg-ink-900 text-parchment-50 rounded-2xl rounded-tr-none px-4 py-3 text-sm max-w-xl leading-relaxed shadow-sm">
+                        ${escapeHtml(text)}
+                    </div>
+                `;
+            } else {
+                wrapper.className = 'flex items-start gap-3 max-w-2xl';
+                wrapper.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-terracotta-600 text-white flex items-center justify-center shrink-0 mt-1">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    </div>
+                    <div class="bg-parchment-50 border border-parchment-300 rounded-2xl rounded-tl-none p-4 text-sm text-ink-800 leading-relaxed shadow-sm prose-editorial">
+                        ${marked.parse(text)}
+                    </div>
+                `;
+            }
+
+            container.appendChild(wrapper);
+            lucide.createIcons();
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendTypingIndicator() {
+            const id = 'typing-' + Date.now();
+            const container = document.getElementById('chat-messages');
+            const el = document.createElement('div');
+            el.id = id;
+            el.className = 'flex items-center gap-3';
+            el.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-terracotta-100 text-terracotta-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="book-open" class="w-4 h-4 animate-pulse"></i>
+                </div>
+                <div class="bg-parchment-50 border border-parchment-300 rounded-2xl px-4 py-3 text-xs text-ink-600 italic">
+                    Consultando las páginas...
+                </div>
+            `;
+            container.appendChild(el);
+            lucide.createIcons();
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
+
+        function removeTypingIndicator(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        function resetChat() {
+            chatHistory = [];
+            const container = document.getElementById('chat-messages');
+            container.innerHTML = `
+                <div class="flex items-start gap-3 max-w-2xl">
+                    <div class="w-8 h-8 rounded-full bg-terracotta-600 text-white flex items-center justify-center shrink-0 mt-1">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    </div>
+                    <div class="bg-parchment-50 border border-parchment-300 rounded-2xl rounded-tl-none p-4 text-sm text-ink-800 leading-relaxed shadow-sm">
+                        <p>Conversación reiniciada. ¿Sobre qué libro quieres que charlemos ahora?</p>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 4. MI BIBLIOTECA Y ACCIONES CRUZADAS
+        // ==========================================
+        function saveBookToLibrary(title, author, note = '') {
+            const exists = savedBooks.some(b => b.title.toLowerCase() === title.toLowerCase());
+            if (exists) {
+                showToast(`«${title}» ya está en tu biblioteca.`);
+                return;
+            }
+            savedBooks.unshift({
+                id: 'book-' + Date.now(),
+                title,
+                author,
+                note,
+                status: 'Por leer'
+            });
+            renderLibrary();
+            showToast(`«${title}» guardado en Mi Biblioteca.`);
+        }
+
+        function addManualBook(e) {
+            e.preventDefault();
+            const titleEl = document.getElementById('lib-new-title');
+            const authorEl = document.getElementById('lib-new-author');
+            saveBookToLibrary(titleEl.value.trim(), authorEl.value.trim(), 'Añadido manualmente a tu lista.');
+            titleEl.value = '';
+            authorEl.value = '';
+        }
+
+        function removeBook(id) {
+            savedBooks = savedBooks.filter(b => b.id !== id);
+            renderLibrary();
+            showToast("Libro eliminado de tu biblioteca.");
+        }
+
+        function toggleBookStatus(id) {
+            savedBooks = savedBooks.map(b => {
+                if (b.id === id) {
+                    const nextStatus = b.status === 'Por leer' ? 'Leyendo' : (b.status === 'Leyendo' ? 'Leído' : 'Por leer');
+                    return { ...b, status: nextStatus };
+                }
+                return b;
+            });
+            renderLibrary();
+        }
+
+        function jumpToAnalyzer(title, author) {
+            document.getElementById('ana-title').value = title;
+            document.getElementById('ana-author').value = author;
+            switchTab('analyzer');
+        }
+
+        function jumpToChat(title) {
+            document.getElementById('chat-book-title').value = title;
+            switchTab('chat');
+            document.getElementById('chat-progress').focus();
+        }
+
+        function renderLibrary() {
+            const grid = document.getElementById('library-grid');
+            const countBadge = document.getElementById('library-count');
+            const mobileBadge = document.getElementById('mobile-library-badge');
+
+            countBadge.textContent = savedBooks.length;
+            mobileBadge.textContent = `${savedBooks.length} ${savedBooks.length === 1 ? 'libro' : 'libros'}`;
+
+            if (savedBooks.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-12 text-center bg-parchment-50 border border-dashed border-parchment-300 rounded-2xl space-y-2">
+                        <i data-lucide="book-marked" class="w-8 h-8 text-ink-400 mx-auto"></i>
+                        <p class="font-editorial text-lg text-ink-800">Tu estantería está vacía</p>
+                        <p class="text-sm text-ink-600">Guarda libros desde el recomendador o añádelos arriba.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            grid.innerHTML = savedBooks.map(book => {
+                const statusColors = {
+                    'Por leer': 'bg-parchment-200 text-ink-800',
+                    'Leyendo': 'bg-terracotta-100 text-terracotta-700',
+                    'Leído': 'bg-emerald-100 text-emerald-800'
+                };
+                return `
+                    <div class="bg-parchment-50 border border-parchment-300 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-sm">
+                        <div class="space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <button onclick="toggleBookStatus('${book.id}')" class="px-2.5 py-1 rounded-full text-xs font-semibold ${statusColors[book.status]} cursor-pointer transition" title="Haz clic para cambiar estado">
+                                    ${book.status}
+                                </button>
+                                <button onclick="removeBook('${book.id}')" class="text-ink-400 hover:text-red-700 p-1 transition cursor-pointer" title="Eliminar">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <h3 class="text-xl font-bold text-ink-900 leading-snug">${escapeHtml(book.title)}</h3>
+                            <p class="text-sm text-ink-600 font-medium">${escapeHtml(book.author)}</p>
+                            ${book.note ? `<p class="text-xs text-ink-600 italic line-clamp-2 pt-1">${escapeHtml(book.note)}</p>` : ''}
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-3 border-t border-parchment-200">
+                            <button onclick='jumpToChat(${JSON.stringify(book.title)})' class="flex-1 py-2 px-3 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Charlar
+                            </button>
+                            <button onclick='jumpToAnalyzer(${JSON.stringify(book.title)}, ${JSON.stringify(book.author)})' class="flex-1 py-2 px-3 rounded-xl border border-parchment-300 hover:bg-parchment-200 text-ink-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-terracotta-600"></i> Analizar
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+    </script>
+</body>
+</html>
